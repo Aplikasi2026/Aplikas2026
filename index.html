@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>E-SPP SDIT Muhammadiyah</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+      body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+      .fade-in { animation: fadeIn 0.3s ease-out; }
+      @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+      #root { min-height: 100vh; }
+      .sidebar-transition { transition: transform 0.3s ease-in-out; }
+      .custom-scroll::-webkit-scrollbar { height: 4px; width: 4px; }
+      .custom-scroll::-webkit-scrollbar-thumb { background: #10b981; border-radius: 10px; }
+      input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+  </head>
+  <body class="bg-gray-50 text-gray-800">
+    <div id="root">
+      <div class="flex items-center justify-center h-screen bg-white">
+        <div class="text-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
+          <p class="mt-4 text-gray-500 font-bold italic animate-pulse">Memuat Antarmuka...</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useMemo } = React;
+
+      const Icon = ({ name, size = 20, className = "" }) => {
+        useEffect(() => {
+          if (window.lucide) window.lucide.createIcons();
+        }, [name]);
+        return <i data-lucide={name} className={className} style={{ width: size, height: size }}></i>;
+      };
+
+      const App = () => {
+        const [user, setUser] = useState(null);
+        const [view, setView] = useState('dashboard');
+        const [students, setStudents] = useState([]);
+        const [transactions, setTransactions] = useState([]);
+        const [isLoading, setIsLoading] = useState(true);
+        const [isSidebarOpen, setSidebarOpen] = useState(false);
+        const [loginData, setLoginData] = useState({ user: '', pass: '' });
+
+        useEffect(() => {
+          refreshData();
+        }, []);
+
+        const refreshData = () => {
+          google.script.run.withSuccessHandler((s) => {
+            setStudents(s || []);
+            google.script.run.withSuccessHandler((t) => {
+              setTransactions(t || []);
+              setIsLoading(false);
+            }).getDataTransaksi();
+          }).getDataSiswa();
+        };
+
+        const handleLogin = (e) => {
+          e.preventDefault();
+          if (loginData.user === 'admin' && loginData.pass === '123') {
+            setUser({ role: 'admin', name: 'Administrator' });
+          } else {
+            const s = students.find(x => x.nis.toString() === loginData.user && loginData.pass === 'siswa123');
+            if (s) setUser({ role: 'siswa', name: s.nama, data: s });
+            else alert("Username atau Password Salah!");
+          }
+        };
+
+        const NavItem = ({ target, icon, label, color = "green" }) => (
+          <button 
+            onClick={() => { setView(target); setSidebarOpen(false); }} 
+            className={`w-full flex items-center gap-3 p-4 rounded-2xl font-bold transition-all ${view === target ? `bg-green-600 text-white shadow-lg` : 'text-gray-400 hover:bg-gray-100'}`}
+          >
+            <Icon name={icon} /> {label}
+          </button>
+        );
+
+        if (isLoading) return (
+          <div className="h-screen flex flex-col items-center justify-center bg-white">
+              <div className="w-16 h-16 border-4 border-green-100 border-t-green-600 rounded-full animate-spin"></div>
+              <p className="mt-4 font-black text-green-600 tracking-tighter uppercase italic">SINKRONISASI DATABASE...</p>
+          </div>
+        );
+
+        if (!user) return (
+          <div className="min-h-screen bg-green-600 flex items-center justify-center p-4">
+            <div className="bg-white p-8 md:p-10 rounded-3xl shadow-2xl w-full max-w-md fade-in">
+              <div className="flex justify-center mb-6">
+                <div className="p-4 bg-green-100 rounded-2xl text-green-600"><Icon name="school" size={40} /></div>
+              </div>
+              <h1 className="text-3xl font-black text-center text-gray-800 mb-1 leading-none">E-SPP SDIT</h1>
+              <p className="text-center text-gray-400 text-sm mb-8 font-medium">Digital Payment System</p>
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-4 flex items-center text-gray-400"><Icon name="user" size={18}/></span>
+                  <input type="text" placeholder="NIS / Username" className="w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none focus:border-green-500 transition-all"
+                    onChange={e => setLoginData({...loginData, user: e.target.value})} required />
+                </div>
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-4 flex items-center text-gray-400"><Icon name="lock" size={18}/></span>
+                  <input type="password" placeholder="Password" className="w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none focus:border-green-500 transition-all"
+                    onChange={e => setLoginData({...loginData, pass: e.target.value})} required />
+                </div>
+                <button className="w-full bg-green-600 text-white font-black py-4 rounded-2xl hover:bg-green-700 shadow-xl transform active:scale-95 transition-all uppercase tracking-wider">MASUK SISTEM</button>
+              </form>
+            </div>
+          </div>
+        );
+
+        return (
+          <div className="flex min-h-screen bg-gray-50">
+            <header className="md:hidden fixed top-0 left-0 right-0 bg-white border-b z-40 px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-green-600 font-black"><Icon name="school" /> SDIT DIGITAL</div>
+              <button onClick={() => setSidebarOpen(!isSidebarOpen)} className="p-2 bg-gray-100 rounded-xl"><Icon name={isSidebarOpen ? "x" : "menu"} /></button>
+            </header>
+
+            <nav className={`fixed md:relative inset-y-0 left-0 w-72 bg-white border-r p-6 z-50 sidebar-transition transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+              <div className="flex items-center gap-3 mb-10 text-green-600 font-black text-2xl px-2">
+                <div className="p-2 bg-green-100 rounded-xl"><Icon name="school" size={24}/></div> SDIT DIGITAL
+              </div>
+              <div className="space-y-2">
+                <NavItem target="dashboard" icon="layout-dashboard" label="Dashboard" />
+                {user.role === 'admin' && (
+                  <>
+                    <NavItem target="siswa" icon="users" label="Data Siswa" />
+                    <NavItem target="transaksi" icon="wallet" label="Transaksi" />
+                  </>
+                )}
+                <NavItem target="laporan" icon="history" label="Riwayat Bayar" />
+                <div className="pt-10">
+                   <button onClick={()=>setUser(null)} className="w-full flex items-center gap-3 p-4 rounded-2xl font-bold text-red-500 hover:bg-red-50">
+                    <Icon name="log-out" /> Keluar
+                  </button>
+                </div>
+              </div>
+            </nav>
+
+            <main className="flex-1 p-4 md:p-8 mt-14 md:mt-0 overflow-x-hidden">
+              <div className="max-w-6xl mx-auto">
+                {view === 'dashboard' && <DashboardView students={students} transactions={transactions} user={user} />}
+                {view === 'siswa' && user.role === 'admin' && <SiswaView students={students} />}
+                {view === 'transaksi' && user.role === 'admin' && <TransaksiView students={students} onRefresh={refreshData} />}
+                {view === 'laporan' && <LaporanView transactions={transactions} user={user} />}
+              </div>
+            </main>
+            {isSidebarOpen && <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"></div>}
+          </div>
+        );
+      };
+
+      const DashboardView = ({ students, transactions, user }) => (
+        <div className="fade-in space-y-6">
+          <div className="bg-gradient-to-r from-green-600 to-green-500 p-8 rounded-3xl shadow-xl text-white flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+              <p className="opacity-80 font-medium">Selamat Datang,</p>
+              <h1 className="text-3xl md:text-4xl font-black">{user.name}</h1>
+            </div>
+            <div className="px-6 py-2 bg-white bg-opacity-20 backdrop-blur-md rounded-full font-black uppercase text-xs tracking-widest border border-white border-opacity-30">{user.role}</div>
+          </div>
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 font-black">
+            <div className="bg-white p-6 rounded-3xl border-2 border-gray-100 shadow-sm">
+               <div className="flex items-center gap-4 mb-2">
+                  <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl"><Icon name="users" /></div>
+                  <p className="text-gray-400 text-xs uppercase">Total Siswa</p>
+               </div>
+               <p className="text-4xl text-gray-800">{students.length}</p>
+            </div>
+            <div className="bg-white p-6 rounded-3xl border-2 border-gray-100 shadow-sm">
+               <div className="flex items-center gap-4 mb-2">
+                  <div className="p-3 bg-green-50 text-green-600 rounded-2xl"><Icon name="credit-card" /></div>
+                  <p className="text-gray-400 text-xs uppercase">Transaksi</p>
+               </div>
+               <p className="text-4xl text-green-600">{transactions.length}</p>
+            </div>
+            <div className="bg-white p-6 rounded-3xl border-2 border-gray-100 shadow-sm sm:col-span-2 lg:col-span-1">
+               <div className="flex items-center gap-4 mb-2">
+                  <div className="p-3 bg-purple-50 text-purple-600 rounded-2xl"><Icon name="activity" /></div>
+                  <p className="text-gray-400 text-xs uppercase">Sistem</p>
+               </div>
+               <p className="text-4xl text-purple-600 italic uppercase">Stabil</p>
+            </div>
+          </div>
+        </div>
+      );
+
+      const TransaksiView = ({ students, onRefresh }) => {
+        const today = new Date().toISOString().split('T')[0];
+        const [form, setForm] = useState({ 
+          nis: '', 
+          tanggal: today, 
+          tahun: '2026',
+          jenis: 'SPP',
+          jumlah: '' // Ditambahkan untuk nominal manual
+        });
+        const [submitting, setSubmitting] = useState(false);
+
+        const jenisList = ["SPP", "Renang", "HW Camp", "Athfal Ceria", "Infaq", "Zakat", "Outing Class"];
+
+        // Logika untuk mengisi nominal otomatis jika memilih SPP sebagai bantuan awal
+        const handleStudentChange = (nis) => {
+          const s = students.find(x => x.nis.toString() === nis.toString());
+          setForm({ ...form, nis: nis, jumlah: s ? s.spp : '' });
+        };
+
+        const simpan = () => {
+          if (!form.nis) return alert("Silakan pilih siswa!");
+          if (!form.jumlah || form.jumlah <= 0) return alert("Masukkan nominal yang valid!");
+          
+          setSubmitting(true);
+          const s = students.find(x => x.nis.toString() === form.nis.toString());
+          google.script.run.withSuccessHandler(() => {
+            alert(`Pembayaran ${form.jenis} sebesar Rp ${Number(form.jumlah).toLocaleString()} Berhasil Dicatat!`);
+            setForm({ ...form, nis: '', jumlah: '' });
+            setSubmitting(false);
+            onRefresh();
+          }).tambahTransaksi({...form, nama: s.nama});
+        };
+
+        return (
+          <div className="max-w-md mx-auto bg-white p-8 rounded-3xl shadow-2xl border-2 border-gray-50 fade-in space-y-6">
+            <div className="text-center">
+               <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4"><Icon name="plus-circle" size={32}/></div>
+               <h2 className="text-2xl font-black text-gray-800 italic uppercase leading-tight">Input Pembayaran</h2>
+            </div>
+            <div className="space-y-4 font-bold">
+                <div>
+                   <label className="text-[10px] text-gray-400 uppercase ml-2 tracking-widest">Pilih Nama Siswa</label>
+                   <select 
+                    className="w-full p-4 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 outline-none transition-all" 
+                    value={form.nis}
+                    onChange={e => handleStudentChange(e.target.value)}
+                   >
+                     <option value="">-- Nama Siswa --</option>
+                     {students.map(s => <option key={s.nis} value={s.nis}>{s.nama} ({s.kelas})</option>)}
+                   </select>
+                </div>
+
+                <div>
+                   <label className="text-[10px] text-gray-400 uppercase ml-2 tracking-widest">Jenis Pembayaran</label>
+                   <select className="w-full p-4 bg-gray-50 rounded-2xl border-none outline-none" value={form.jenis} onChange={e=>setForm({...form, jenis: e.target.value})}>
+                     {jenisList.map(j => <option key={j} value={j}>{j}</option>)}
+                   </select>
+                </div>
+
+                {/* FIELD NOMINAL RUPIAH BARU */}
+                <div>
+                   <label className="text-[10px] text-gray-400 uppercase ml-2 tracking-widest">Nominal Pembayaran (Rp)</label>
+                   <div className="relative">
+                      <span className="absolute left-4 top-4 text-gray-400">Rp</span>
+                      <input 
+                        type="number" 
+                        placeholder="0" 
+                        className="w-full p-4 pl-12 bg-gray-50 rounded-2xl border-none outline-none focus:ring-2 ring-blue-500"
+                        value={form.jumlah} 
+                        onChange={e => setForm({...form, jumlah: e.target.value})} 
+                      />
+                   </div>
+                </div>
+               
+               <div className="grid grid-cols-2 gap-4">
+                 <div className="space-y-1">
+                   <label className="text-[10px] text-gray-400 uppercase ml-2 tracking-widest">Tanggal</label>
+                   <input type="date" value={form.tanggal} className="w-full p-4 bg-gray-50 rounded-2xl border-none outline-none" onChange={e=>setForm({...form, tanggal: e.target.value})} />
+                 </div>
+                 <div className="space-y-1">
+                   <label className="text-[10px] text-gray-400 uppercase ml-2 tracking-widest">Tahun</label>
+                   <select className="w-full p-4 bg-gray-50 rounded-2xl border-none outline-none" value={form.tahun} onChange={e=>setForm({...form, tahun: e.target.value})}>
+                     <option>2026</option><option>2027</option>
+                   </select>
+                 </div>
+               </div>
+            </div>
+            <button onClick={simpan} disabled={submitting} className="w-full bg-blue-600 text-white font-black py-5 rounded-2xl shadow-xl hover:bg-blue-700 disabled:bg-gray-300 transform active:scale-95 transition-all uppercase tracking-widest">
+              {submitting ? 'SEDANG MEMPROSES...' : 'SIMPAN PEMBAYARAN'}
+            </button>
+          </div>
+        );
+      };
+
+      const SiswaView = ({ students }) => (
+        <div className="bg-white rounded-3xl border-2 border-gray-50 shadow-xl overflow-hidden fade-in">
+          <div className="p-6 border-b flex justify-between items-center">
+            <h2 className="text-xl font-black italic uppercase">Data Siswa Aktif</h2>
+            <div className="px-4 py-1 bg-gray-100 rounded-full text-xs font-bold text-gray-500 uppercase">{students.length} Siswa</div>
+          </div>
+          <div className="overflow-x-auto custom-scroll">
+            <table className="w-full text-left">
+              <thead className="bg-gray-50 text-gray-400 text-[10px] font-black uppercase tracking-widest">
+                <tr><th className="p-5">NIS</th><th className="p-5">Nama Lengkap</th><th className="p-5">Kelas</th><th className="p-5 text-right">SPP Dasar</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {students.map((s, i) => (
+                  <tr key={i} className="text-sm font-bold hover:bg-green-50 transition-colors">
+                    <td className="p-5 text-gray-400">#{s.nis}</td>
+                    <td className="p-5 uppercase text-gray-700">{s.nama}</td>
+                    <td className="p-5 font-black text-blue-500">{s.kelas}</td>
+                    <td className="p-5 text-right text-green-600">Rp {Number(s.spp).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+
+      const LaporanView = ({ transactions, user }) => {
+        const filtered = user.role === 'admin' ? transactions : transactions.filter(t => t.nis.toString() === user.data.nis.toString());
+        return (
+          <div className="bg-white rounded-3xl border-2 border-gray-50 shadow-xl overflow-hidden fade-in">
+            <div className="p-6 border-b bg-gray-50">
+               <h2 className="text-xl font-black italic flex items-center gap-2 uppercase">
+                 <Icon name="history" className="text-green-600" /> Riwayat Pembayaran
+               </h2>
+            </div>
+            <div className="overflow-x-auto custom-scroll">
+              <table className="w-full text-left">
+                <thead className="bg-white text-gray-400 text-[10px] font-black uppercase tracking-widest border-b">
+                  <tr><th className="p-5">Waktu</th><th className="p-5">Nama Siswa</th><th className="p-5">Jenis/Tahun</th><th className="p-5 text-right">Nominal</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {filtered.length === 0 ? (
+                    <tr><td colSpan="4" className="p-10 text-center text-gray-400 italic font-bold">Belum ada riwayat transaksi</td></tr>
+                  ) : (
+                    filtered.map((t, i) => (
+                      <tr key={i} className="text-xs font-bold hover:bg-gray-50 transition-all">
+                        <td className="p-5 text-gray-400">{t.tgl}</td>
+                        <td className="p-5 uppercase text-gray-700">{t.nama}</td>
+                        <td className="p-5"><span className="px-3 py-1 bg-green-100 text-green-700 rounded-lg uppercase text-[10px] tracking-tighter">{t.bulan} {t.tahun}</span></td>
+                        <td className="p-5 text-right font-black text-green-600">Rp {Number(t.jumlah).toLocaleString()}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
+
+      ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+  </body>
+</html>
